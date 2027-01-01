@@ -11,7 +11,7 @@ A small, local-first daily site report tool for commercial cleaning supervisors.
 - Use sample job data, not real customer data, until testing and privacy review are complete. On iPhone, initialize the voice pack and test offline after adding to the Home Screen (browser and installed contexts can have separate storage).
 
 ## What is built
-Visit site/supervisor/date; four field-directed voice or typing sections; post-recording recognition, audio file import, local report history and search, repeat-site blank report, automatic local draft saves, up to 12 resized photos with captions, required-field validation, review confirmation, locally generated PDF (download/share), JSON backup and non-overwriting restore. Recordings limited to 90 seconds. Reports/photos live in IndexedDB; caches hold app and model assets. Clearing site data/OS browser eviction can remove them; export backups. Browser text capture is not live streaming.
+Visit site/supervisor/date; four field-directed voice or typing sections; post-recording recognition, audio file import, local report history and search, repeat-site blank report, automatic local draft saves, one-tab-at-a-time editing per report, up to 12 resized photos with captions, required-field validation, review confirmation, locally generated PDF (download/share), JSON backup and non-overwriting restore. Recordings limited to 90 seconds. Reports/photos live in IndexedDB; caches hold app and model assets. Clearing site data/OS browser eviction can remove them; export backups. Browser text capture is not live streaming.
 
 ## Testing
 `npm test` runs unit tests.

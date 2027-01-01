@@ -4,6 +4,7 @@ let connection:Promise<IDBDatabase>|undefined
 function db(){if(!connection)connection=new Promise((resolve,reject)=>{const req=indexedDB.open(DB,1);req.onupgradeneeded=()=>req.result.createObjectStore('reports',{keyPath:'id'});req.onsuccess=()=>{req.result.onclose=()=>{connection=undefined};resolve(req.result)};req.onerror=()=>{connection=undefined;reject(req.error)};req.onblocked=()=>{connection=undefined;reject(Error('Close other FieldVoice tabs and reload.'))}});return connection}
 async function tx<T>(mode:IDBTransactionMode,run:(store:IDBObjectStore)=>IDBRequest<T>):Promise<T>{const d=await db();return new Promise((resolve,reject)=>{const t=d.transaction('reports',mode);const r=run(t.objectStore('reports'));t.oncomplete=()=>resolve(r.result);t.onabort=()=>reject(t.error||Error('Local save failed.'));t.onerror=()=>reject(t.error||Error('Local storage error.'))})}
 export async function list(){const a=await tx('readonly',s=>s.getAll()) as Report[];return a.sort((x,y)=>y.updated.localeCompare(x.updated))}
+export const get=(id:string)=>tx<Report|undefined>('readonly',s=>s.get(id))
 export const save=(r:Report)=>tx('readwrite',s=>s.put(r))
 export const remove=(id:string)=>tx('readwrite',s=>s.delete(id))
 export async function restore(reports:Report[]){const d=await db();return new Promise<void>((resolve,reject)=>{const t=d.transaction('reports','readwrite');for(const r of reports)t.objectStore('reports').put(r);t.oncomplete=()=>resolve();t.onabort=t.onerror=()=>reject(t.error||Error('Restore failed.'))})}
