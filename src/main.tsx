@@ -1,11 +1,11 @@
 import React,{useEffect,useRef,useState} from 'react'
 import{createRoot}from'react-dom/client'
-import{FIELDS,blank,errors,appendText,parseBackup,MAX_BACKUP_BYTES,type Field,type Report}from './report'
+import{FIELDS,blank,localDate,errors,appendText,parseBackup,MAX_BACKUP_BYTES,type Field,type Report}from './report'
 import * as storage from './storage'
 import{decodeAudio}from './audio'
 import{makePdf,filename}from './pdf'
 import './style.css'
-function Icon({name,size=20}:{name:string;size?:number}){const paths:Record<string,React.ReactNode>={reports:<><rect x="4" y="3" width="16" height="18" rx="3"/><path d="M8 8h8M8 12h8M8 16h5"/></>,settings:<><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></>,back:<path d="m14 6-6 6 6 6"/>,trash:<><path d="M5 7h14M9 7V4h6v3M7 7l1 13h8l1-13M10 10v6M14 10v6"/></>,phone:<><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M10 18h4"/></>,wave:<path d="M3 10v4M7 6v12M12 3v18M17 6v12M21 10v4"/>,mic:<><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></>,plus:<path d="M12 5v14M5 12h14"/>,check:<path d="m5 12 4 4L19 6"/>,file:<><path d="M6 3h8l4 4v14H6zM14 3v5h4M9 12h6M9 16h6"/></>,camera:<><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></>,download:<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>,upload:<path d="M12 16V4m-5 5 5-5 5 5M5 17v4h14v-4"/>,close:<path d="m6 6 12 12M18 6 6 18"/>,stop:<rect x="6" y="6" width="12" height="12" rx="2"/>,shield:<><path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-5"/></>,chevron:<path d="m9 6 6 6-6 6"/>,clock:<><circle cx="12" cy="12" r="9"/><path d="M12 6v6l4 2"/></>,search:<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>};return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>}
+function Icon({name,size=20}:{name:string;size?:number}){const paths:Record<string,React.ReactNode>={settings:<><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/><circle cx="12" cy="12" r="8"/></>,back:<path d="m14 6-6 6 6 6"/>,mic:<><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 10v2a7 7 0 0 0 14 0v-2M12 19v3M8 22h8"/></>,plus:<path d="M12 5v14M5 12h14"/>,camera:<><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></>,download:<path d="M12 3v12m-5-5 5 5 5-5M5 17v4h14v-4"/>,upload:<path d="M12 16V4m-5 5 5-5 5 5M5 17v4h14v-4"/>,close:<path d="m6 6 12 12M18 6 6 18"/>,stop:<rect x="6" y="6" width="12" height="12" rx="2"/>,search:<><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></>};return <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">{paths[name]}</svg>}
 type Phase='idle'|'starting'|'recording'|'processing'
 function App(){
  const [screen,setScreen]=useState<'reports'|'editor'|'settings'>('reports');const [step,setStep]=useState(0);
@@ -26,7 +26,6 @@ function App(){
   if('caches'in window)caches.open('fieldvoice-model-v10-688bb321-split').then(async c=>{const b=new URL('asr/',document.baseURI);setCached((await Promise.all(['tinyasr.wasm','english-part-0.bin','english-part-1.bin','silero-vad-gzip.bin'].map(f=>c.match(new URL(f,b).href)))).every(Boolean))}).catch(()=>{})
   return()=>{window.removeEventListener('online',net);window.removeEventListener('offline',net);stream.current?.getTracks().forEach(t=>t.stop());worker.current?.terminate();clearInterval(timer.current);clearTimeout(timeout.current)}
  },[])
- useEffect(()=>{if(!review)return;const close=(e:KeyboardEvent)=>{if(e.key==='Escape')setReview(null)};document.addEventListener('keydown',close);return()=>document.removeEventListener('keydown',close)},[review])
  useEffect(()=>{if(screen!=='editor'&&!opening.current)editing.current=null;void releaseLocks();if(screen==='editor')return;const sync=()=>{if(!document.hidden)void refresh().catch(()=>{})};sync();window.addEventListener('focus',sync);document.addEventListener('visibilitychange',sync);return()=>{window.removeEventListener('focus',sync);document.removeEventListener('visibilitychange',sync)}},[screen,report.id])
  function claim(id:string){return new Promise<boolean>(resolve=>{if(locks.current.has(id)||!navigator.locks){resolve(true);return}navigator.locks.request('fieldvoice-report-'+id,{ifAvailable:true},lock=>{if(!lock){resolve(false);return}return new Promise<void>(release=>{locks.current.set(id,release);resolve(true)})}).catch(()=>resolve(true))})}
  // Keep the lock while a report has changes that only exist in this tab.
@@ -39,7 +38,7 @@ function App(){
   if(!isNew&&!unsaved.current.has(r.id)){const latest=await storage.get(r.id).catch(()=>r);if(!latest){setNotice('This report was deleted in another tab.');void releaseLocks();await refresh().catch(()=>{});return}r=latest}
   editing.current=r.id;ref.current=r;setReport(r);setShowErrors(false);setReview(null);setNotice('');setSaveStatus(unsaved.current.has(r.id)?'Save failed — export backup':isNew?'No changes yet':'Saved on this device');setStep(0);setScreen('editor');window.scrollTo(0,0)}finally{opening.current=false}}
  function fresh(duplicate=false){void open(blank(duplicate?ref.current.site:'',duplicate?ref.current.author:''),true)}
- async function deleteReport(r:Report){if(!window.confirm('Delete this local report? This cannot be undone unless you have a backup.'))return;try{await queue.current.catch(()=>{});if(!await claim(r.id)){setNotice('This report is open in another tab. Close it there before deleting it.');return}await storage.remove(r.id);unsaved.current.delete(r.id);setHistory(h=>h.filter(x=>x.id!==r.id));if(ref.current.id===r.id){const next=blank();ref.current=next;setReport(next);setSaveStatus('No changes yet')};setNotice('Report deleted from this device.')}catch(e){setNotice('Could not delete report: '+String(e))}finally{void releaseLocks()}}
+ async function deleteReport(r:Report){if(!window.confirm('Delete this local report? This cannot be undone unless you have a backup.'))return;try{await queue.current.catch(()=>{});if(!await claim(r.id)){setNotice('This report is open in another tab. Close it there before deleting it.');return}await storage.remove(r.id);unsaved.current.delete(r.id);setHistory(h=>h.filter(x=>x.id!==r.id));if(ref.current.id===r.id){const next=blank();ref.current=next;setReport(next);setSaveStatus('No changes yet')}setScreen('reports');window.scrollTo(0,0);setNotice('Report deleted from this device.')}catch(e){setNotice('Could not delete report: '+String(e))}finally{void releaseLocks()}}
  function setup(){
   if(model==='loading'||busy.current)return
   if(!('Worker'in window)||!('caches'in window)||!('DecompressionStream'in window)||!crypto.subtle){setModel('error');setModelDetail('Local dictation is unsupported in this browser. Typing works; try an updated browser over HTTPS.');return}
@@ -49,6 +48,7 @@ function App(){
   w.onerror=()=>{pending.current?.reject(Error('Speech engine stopped.'));pending.current=null;setModel('error');setModelDetail('Speech engine stopped. Retry setup or type your report.')}
   w.postMessage({type:'init',base:new URL('asr/',document.baseURI).href})
  }
+ useEffect(()=>{if(screen==='editor'&&loaded&&cached&&model==='idle')setup()},[screen,loaded,cached,model])
  function endCapture(){clearInterval(timer.current);clearTimeout(timeout.current);stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;recorder.current=null}
  function resetPhase(){endCapture();busy.current=false;setPhase('idle');setActive(null);setProgress('');setSeconds(0)}
  async function transcribe(blob:Blob,field:Field,id:number){try{setPhase('processing');setProgress('Preparing audio…');const pcm=await decodeAudio(blob);if(cancelFlag.current||operation.current!==id)return;const text=await new Promise<string>((resolve,reject)=>{if(!worker.current){reject(Error('Set up voice recognition first.'));return}pending.current={resolve,reject};worker.current.postMessage({type:'transcribe',pcm:pcm.buffer},[pcm.buffer])});if(cancelFlag.current||operation.current!==id)return;if(!text.trim()){setNotice('No speech detected. Your notes are unchanged.');return}change({[field]:appendText(ref.current[field],text),transcripts:[...ref.current.transcripts,{field,original:text,at:new Date().toISOString()}].slice(-200)});setNotice('Voice notes added. Please review names, numbers and details before exporting.')}catch(e){if(!cancelFlag.current&&operation.current===id)setNotice('Voice capture could not finish: '+(e instanceof Error?e.message:String(e))+' Your notes are unchanged; you can type instead.')}finally{if(operation.current===id)resetPhase()}}
@@ -65,63 +65,140 @@ function App(){
  function addVoice(e:React.ChangeEvent<HTMLInputElement>){const f=e.target.files?.[0];e.target.value='';if(!f||busy.current)return;busy.current=true;cancelFlag.current=false;const id=++operation.current;setActive(fieldRef.current);void transcribe(f,fieldRef.current,id)}
  async function addPhotos(e:React.ChangeEvent<HTMLInputElement>){const files=Array.from(e.target.files||[]);e.target.value='';if(photoBusy||!files.length)return;setPhotoBusy(true);try{const room=12-ref.current.photos.length;if(room<=0)throw Error('A report can contain up to 12 photos.');const p=[],failed:string[]=[];for(const f of files.slice(0,room))try{p.push(await storage.photo(f))}catch(e){failed.push(f.name+' ('+(e instanceof Error?e.message:String(e))+')')}if(p.length)change({photos:[...ref.current.photos,...p]});const messages=[];if(failed.length)messages.push('Could not add: '+failed.join(', '));if(files.length>room)messages.push('Only the first '+room+' selected photos were used; a report can contain up to 12.');if(messages.length)setNotice(messages.join(' '))}catch(e){setNotice('Photo not added: '+(e instanceof Error?e.message:String(e)))}finally{setPhotoBusy(false)}}
  function invalidStep(requireWork:boolean){const e=errors(ref.current);const key=['site','author','date',...(requireWork?['completed']:[])].find(k=>e[k]);if(!key)return false;setShowErrors(true);const target=key==='completed'?1:0;setStep(target);setNotice('Complete the highlighted required fields before continuing.');if(step===target)document.getElementById(key)?.focus();else requestAnimationFrame(()=>document.getElementById(key)?.focus());return true}
- function moveStep(next:number){if(busy.current||photoBusy)return;if(next>step&&invalidStep(next>=2))return;setStep(next);setShowErrors(false);setNotice(n=>n.startsWith('Complete the highlighted')?'':n);window.scrollTo(0,0)}
+ function moveStep(next:number){if(busy.current||photoBusy)return;if(next>step&&invalidStep(next>=2))return;setStep(next);setShowErrors(false);setNotice('');window.scrollTo(0,0)}
  function openReview(){if(invalidStep(true))return;setReview(structuredClone(ref.current));setConfirmed(false);setNotice('')}
  function download(){if(!review||!confirmed)return;try{makePdf(review).save(filename(review));setReview(null);setScreen('reports');window.scrollTo(0,0);setNotice('PDF downloaded. Share it through your usual email or messaging app when you’re ready.')}catch(e){setNotice('PDF export failed: '+String(e))}}
  async function share(){if(!review||!confirmed)return;try{const f=new File([makePdf(review).output('blob')],filename(review),{type:'application/pdf'});if(navigator.share&&navigator.canShare?.({files:[f]})){await navigator.share({files:[f],title:'FieldVoice report'});setReview(null);setScreen('reports');window.scrollTo(0,0);setNotice('Share action completed.')}else download()}catch(e){if((e as Error).name!=='AbortError')setNotice('Could not share. Download the PDF instead.')}}
  async function backup(){const stored=await storage.list().catch(()=>null);const records=stored?[...history.filter(r=>unsaved.current.has(r.id)),...stored.filter(r=>!unsaved.current.has(r.id))]:history;if(!records.length){setNotice('No reports to back up yet.');return}let blob:Blob;try{blob=new Blob([JSON.stringify({version:1,reports:records})],{type:'application/json'});if(blob.size>MAX_BACKUP_BYTES)throw Error('too large')}catch{setNotice('Backup not created: reports exceed 400 MB. Export older reports as PDF, then delete them and try again.');return}const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download='FieldVoice-local-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);setNotice('Backup downloaded. It contains report text and compressed photos; keep it somewhere private.')}
  async function restoreBackup(e:React.ChangeEvent<HTMLInputElement>){const f=e.target.files?.[0];e.target.value='';if(!f)return;try{if(f.size>MAX_BACKUP_BYTES)throw Error('Backup exceeds 400 MB.');const r=parseBackup(await f.text());await queue.current.catch(()=>{});const current=await storage.list();const existing=new Set(current.map(x=>x.id));const fresh=r.filter(x=>!existing.has(x.id));if(!fresh.length){setNotice('All backup reports already exist; nothing changed.');return}await storage.restore(fresh);await refresh();setNotice('Restored '+fresh.length+' report(s). Existing reports were not overwritten.')}catch(e){setNotice('Backup not restored: '+(e instanceof Error?e.message:String(e)))}}
- const problems=showErrors?errors(report):{};const navigable=phase==='idle'&&!photoBusy;const reports=history.filter(r=>(r.site+' '+r.author+' '+r.date).toLowerCase().includes(search.toLowerCase()))
+ const problems=showErrors?errors(report):{}
+ const navigable=phase==='idle'&&!photoBusy
+ const reports=history.filter(r=>(r.site+' '+r.author+' '+r.date).toLowerCase().includes(search.toLowerCase()))
+ const voiceAvailable=model==='ready'||model==='loading'||cached
+ const fieldLabel=(key:Field|null)=>FIELDS.find(f=>f.key===key)?.label??''
  function navigate(next:'reports'|'settings'){if(!navigable)return;setScreen(next);setShowErrors(false);setNotice(n=>n.startsWith('Complete the highlighted')?'':n);window.scrollTo(0,0)}
- const required=(key:'site'|'author'|'date',label:string,placeholder:string,type='text')=><label className="inputbox" htmlFor={key}><span>{label} <span className="req">*</span></span><input id={key} type={type} value={report[key]} placeholder={placeholder} onChange={e=>change({[key]:e.target.value})} maxLength={120} aria-invalid={!!problems[key]}/>{problems[key]&&<small className="error">{problems[key]}</small>}</label>
- const dateLabel=(value:string)=>{const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?'No date':new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'}).format(d)}
- const setupCard=<div className={'voice-setup '+(model==='ready'?'voice-ready':'')}><div className="voice-mark"><Icon name={model==='ready'?'check':'wave'} size={24}/></div><div className="voice-copy"><div className="voice-heading"><strong>{model==='ready'?'English dictation ready':'Offline voice pack'}</strong><span className="micro-pill">{model==='ready'?'Ready':cached?'Saved':'35 MB'}</span></div><p>{modelDetail}</p></div>{model!=='ready'&&<button className="compact-button" onClick={setup} disabled={model==='loading'||!loaded||phase!=='idle'}>{model==='loading'?'Preparing…':cached?'Load voice pack':'Set up voice'}</button>}</div>
- const note=<div className="notice" role="status"><span>{notice}</span><button aria-label="Dismiss message" className="iconbtn" onClick={()=>setNotice('')}><Icon name="close" size={17}/></button></div>
+ const dateLabel=(value:string)=>{if(value===localDate())return 'Today';const d=new Date(value+'T12:00:00');return Number.isNaN(d.getTime())?'No date':new Intl.DateTimeFormat(undefined,{month:'short',day:'numeric',year:'numeric'}).format(d)}
+ const required=(key:'site'|'author'|'date',label:string,placeholder:string,type='text')=>
+  <label className="field" htmlFor={key}>
+   <span className="field-label">{label}</span>
+   <input id={key} type={type} value={report[key]} placeholder={placeholder} onChange={e=>change({[key]:e.target.value})} maxLength={120} required aria-invalid={!!problems[key]} aria-describedby={problems[key]?key+'-error':undefined}/>
+   {problems[key]&&<small className="error" id={key+'-error'}>{problems[key]}</small>}
+  </label>
+ const note=<div className="notice" role="status"><span>{notice}</span><button aria-label="Dismiss message" className="icon-button" onClick={()=>setNotice('')}><Icon name="close"/></button></div>
+ const voiceSetup=
+  <div className="voice-setup">
+   <div><strong>{model==='ready'?'Dictation ready':'Dictation'}</strong><p>{modelDetail}</p></div>
+   {model!=='ready'&&<button className="button quiet" onClick={setup} disabled={model==='loading'||!loaded||phase!=='idle'}>{model==='loading'?'Preparing…':cached?'Load voice pack':'Set up voice (35 MB)'}</button>}
+  </div>
  const steps=['Visit details','Job notes','Photos']
- const tabbar=<nav className="app-tabs" aria-label="Main navigation"><button className={screen==='reports'?'tab selected':'tab'} onClick={()=>navigate('reports')} aria-current={screen==='reports'?'page':undefined} disabled={!navigable}><Icon name="reports" size={23}/><span>Reports</span></button><button className="tab create-tab" onClick={()=>fresh()} disabled={!loaded||!navigable}><span className="create-icon"><Icon name="plus" size={23}/></span><span>New report</span></button><button className={screen==='settings'?'tab selected':'tab'} onClick={()=>navigate('settings')} aria-current={screen==='settings'?'page':undefined} disabled={!navigable}><Icon name="settings" size={23}/><span>Settings</span></button></nav>
- return <div className="app-shell">
- <header className="app-header"><div className="app-header-inner">{screen==='editor'?<button className="back-btn" aria-label="Back to reports" onClick={()=>navigate('reports')} disabled={!navigable}><Icon name="back" size={25}/></button>:<div className="brand"><img src="./icon.svg" alt=""/><div>FieldVoice<small>JOB REPORTS</small></div></div>}
- {screen==='editor'&&<div className="editor-header-title"><strong>{report.site.trim()||'New report'}</strong><small>Daily report · Step {step+1} of 3</small></div>}
- <div className="connection" title={offlineShell?'App shell cached on this device':'App shell not cached yet'}><span className={online?'dot':'dot offline'}/>{online?'Online':'Offline'}</div>
- </div></header>
- <main className={'app-content '+(screen==='editor'?'editing':'')} id="main">
- {notice&&!review&&note}
- {screen==='reports'&&<section className="screen report-screen">
- <div className="screen-title"><div><p className="eyebrow">YOUR WORKSPACE</p><h1>Reports</h1><p>Record your work and keep a clear history.</p></div><span className="local-badge"><Icon name="shield" size={16}/> On device</span></div>
- <div className="hero"><div className="hero-content"><div className="hero-icon"><Icon name="wave" size={26}/></div><div><p className="hero-kicker">DAILY SITE REPORT</p><h2>Start a new report</h2><p>Speak, add photos, review and share a PDF.</p></div></div><button className="hero-button" onClick={()=>fresh()} disabled={!loaded||!navigable}><Icon name="plus" size={21}/> New report</button></div>
- {setupCard}
- <div className="list-head"><h2>Recent reports <span className="number">{history.length}</span></h2></div>
- <label className="search"><Icon name="search" size={20}/><input placeholder="Search site or supervisor" aria-label="Search reports" value={search} onChange={e=>setSearch(e.target.value)}/></label>
- {!loaded?<div className="empty-card"><Icon name="clock" size={28}/><h3>Loading reports…</h3></div>:reports.length===0?<div className="empty-card"><div className="empty-icon"><Icon name="reports" size={30}/></div><h3>{search?'No matching reports':'No reports yet'}</h3><p>{search?'Try another site or supervisor.':'Your saved site reports will appear here.'}</p>{!search&&<button className="plain-button" onClick={()=>fresh()} disabled={!navigable}>Create your first report</button>}</div>:
- <div className="report-list">{reports.map(r=><div className="report-row" key={r.id}><button className="report-open" onClick={()=>open(r)} disabled={!navigable}><span className="report-icon"><Icon name="file" size={24}/></span><span className="report-copy"><strong>{r.site||'Untitled report'}</strong><small>{dateLabel(r.date)} · {r.author||'No supervisor'}</small><span className="report-meta">{r.photos.length} {r.photos.length===1?'photo':'photos'} <span>·</span> {unsaved.current.has(r.id)?'Not saved':'Saved locally'}</span></span><Icon name="chevron" size={19}/></button><button title="Delete report" aria-label={'Delete '+(r.site||'untitled report')} className="iconbtn delete" onClick={()=>deleteReport(r)} disabled={!navigable}><Icon name="trash" size={18}/></button></div>)}</div>}
- <div className="privacy-line"><Icon name="shield" size={18}/><span>Reports are stored on this device, not in the cloud.</span></div>
- </section>}
- {screen==='editor'&&<section className="screen editor">
- <nav className="stepper" aria-label="Report steps">{steps.map((s,i)=><button key={s} className={'step-tab '+(step===i?'current':step>i?'done':'')} onClick={()=>moveStep(i)} aria-current={step===i?'step':undefined} disabled={!navigable}><span className="step-number">{step>i?<Icon name="check" size={15}/>:i+1}</span><span>{s}</span></button>)}</nav>
- <div className="editor-top"><div><p className="eyebrow">{step===0?'STEP 1 / SITE':step===1?'STEP 2 / WORK':'STEP 3 / EVIDENCE'}</p><h1>{step===0?'Visit details':step===1?'Job notes':'Photo evidence'}</h1><p>{step===0?'Tell us where and who.':step===1?'Dictate or type what was done and what needs attention.':'Add photos so the manager can see the work.'}</p></div><div className="save"><Icon name={saveStatus.startsWith('Saved')?'check':'clock'} size={16}/>{saveStatus}</div></div>
- {step===1&&setupCard}
- <fieldset disabled={!loaded} className="editor-fields">
- {step===0&&<div className="card visit-card"><div className="grid">{required('site','Site name','e.g. North Plaza')}{required('author','Supervisor','e.g. Alex Morgan')}{required('date','Visit date','','date')}</div><div className="visit-helper"><Icon name="file" size={21}/><span>These details appear at the top of your PDF.</span></div></div>}
- {step===1&&<div className="notes-list">{FIELDS.map(f=><div className="field note-card" key={f.key}><div className="fieldlabel"><label htmlFor={f.key}>{f.label}</label><div className="voiceactions">{active===f.key&&phase!=='idle'?<><span role="status" className="recordstatus">{phase==='recording'?'Recording '+Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):phase==='starting'?'Requesting mic…':progress||'Processing…'}</span>{phase==='recording'&&<button className="stop" onClick={stop}><Icon name="stop" size={16}/> Stop</button>}<button className="secondary small" onClick={cancel}>Cancel</button></>:<><button className="secondary small" aria-label={'Import voice note for '+f.label} title="Import voice note" onClick={()=>importVoice(f.key)} disabled={!navigable||model!=='ready'}><Icon name="upload" size={16}/><span className="hide-mobile">Audio</span></button><button className="voice" onClick={()=>start(f.key)} disabled={!navigable||model!=='ready'}><Icon name="mic" size={18}/> Dictate</button></>}</div></div><textarea id={f.key} rows={3} value={report[f.key]} placeholder={f.hint} onChange={e=>change({[f.key]:e.target.value})} maxLength={20000} aria-invalid={!!problems[f.key]}/>{problems[f.key]&&<small className="error">{problems[f.key]}</small>}</div>)}</div>
- }
- {step===2&&<div className="card photo-card"><div className="sectionhead"><div><h2>Evidence photos <span className="count">{report.photos.length}/12</span></h2><p>Optional. Images are resized and metadata removed.</p></div></div><div className="photos">{report.photos.map((p,i)=><div className="photocard" key={p.id}><img src={p.data} alt={p.caption||'Evidence '+(i+1)}/><input aria-label={'Caption for photo '+(i+1)} placeholder="Photo caption" maxLength={2000} value={p.caption} onChange={e=>change({photos:ref.current.photos.map(q=>q.id===p.id?{...q,caption:e.target.value}:q)})}/><button className="removephoto" aria-label={'Remove photo '+(i+1)} onClick={()=>change({photos:ref.current.photos.filter(q=>q.id!==p.id)})}><Icon name="close" size={17}/></button></div>)}<label className={'photoadd action '+(!navigable?'disabled':'')}><Icon name="camera" size={28}/><strong>{photoBusy?'Processing photos…':'Add photos'}</strong><small>Camera or photo library</small><input className="visually-hidden" type="file" accept="image/*" multiple onChange={addPhotos} disabled={!navigable||report.photos.length>=12}/></label></div></div>}
- </fieldset>
- <div className="editor-hint"><Icon name="shield" size={17}/><span>{step===0?'Your report saves automatically on this device.':step===1?'Always review names, numbers and details.':'Nothing is sent until you choose to share the reviewed PDF.'}</span></div>
- <div className="step-actions"><div className="step-action-inner">{step===0?<button className="secondary" onClick={()=>navigate('reports')} disabled={!navigable}>Close</button>:<button className="secondary" onClick={()=>moveStep(step-1)} disabled={!navigable}><Icon name="back" size={18}/> Back</button>}
- {step===0&&report.site&&(report.completed.trim()||report.issues.trim()||report.photos.length>0)&&<button className="plain-button reuse" onClick={()=>fresh(true)} disabled={!loaded||!navigable}>Reuse site</button>}
- {step<2?<button className="primary fill" onClick={()=>moveStep(step+1)} disabled={!loaded||!navigable}>Continue {step===0?'to notes':'to photos'}</button>:<button className="primary fill" onClick={openReview} disabled={!loaded||!navigable}>Review report <Icon name="file" size={18}/></button>}</div></div>
- </section>}
- {screen==='settings'&&<section className="screen settings-screen"><div className="screen-title"><div><p className="eyebrow">PREFERENCES</p><h1>Settings</h1><p>Manage voice recognition and your local data.</p></div></div>
- <h2 className="group-title">Voice recognition</h2>{setupCard}
- <div className="status-card"><Icon name="shield" size={23}/><div><strong>{offlineShell?'Offline app ready':'Offline app not cached yet'}</strong><p>{offlineShell?'App files cached. Load the saved voice pack before working without a connection.':'Offline caching requires a compatible browser and initial connection.'}</p></div></div>
- <h2 className="group-title">Your data</h2><div className="settings-card"><p>Reports and photos stay on this device. Browser storage can be cleared, so make a backup regularly.</p><button className="settings-row" onClick={backup} disabled={!loaded||!navigable}><span className="report-icon"><Icon name="download" size={21}/></span><span>Back up reports<small>Download a private JSON backup</small></span><Icon name="chevron" size={19}/></button><label className="settings-row action"><span className="report-icon"><Icon name="upload" size={21}/></span><span>Restore backup<small>Existing reports are not overwritten</small></span><Icon name="chevron" size={19}/><input type="file" accept=".json,application/json" onChange={restoreBackup} disabled={!navigable} className="visually-hidden"/></label></div>
- <h2 className="group-title">App experience</h2><div className="status-card"><Icon name="phone" size={25}/><div><strong>Add to Home Screen</strong><p>On iPhone, open FieldVoice in Safari, tap Share, then Add to Home Screen if available. On Android, use your browser's Install app or Add to Home screen option. Do voice setup again in the installed app if needed.</p></div></div>
- <div className="privacy-line"><Icon name="shield" size={18}/><span>PDF sharing only · English · No account required by FieldVoice.</span></div>
- </section>}
- </main>
- {screen!=='editor'&&tabbar}
- <input ref={voiceInput} hidden type="file" accept="audio/*,video/mp4,.wav,.m4a,.webm" onChange={addVoice}/>
- {review&&<div className="overlay"><section className="reviewmodal" role="dialog" aria-modal="true" aria-labelledby="review-title"><div className="modalhead"><div><p className="eyebrow">FINAL CHECK</p><h2 id="review-title">Review your report</h2></div><button className="iconbtn" aria-label="Close review" onClick={()=>setReview(null)}><Icon name="close" size={24}/></button></div><div className="paper"><div className="paperhead"><b>FIELDVOICE</b><span>Daily site report</span></div><h3>{review.site}</h3><p>{review.author} · {review.date}</p>{FIELDS.map(f=><div key={f.key} className="reviewfield"><b>{f.label}</b><p>{review[f.key].trim()||'Not provided'}</p></div>)}{review.photos.length>0&&<div className="reviewphotos">{review.photos.map((p,i)=><figure key={p.id}><img src={p.data} alt={p.caption||'Photo '+(i+1)}/><figcaption>{p.caption||'Caption not provided'}</figcaption></figure>)}</div>}</div><label className="confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I reviewed these details and photos for accuracy.</label>{notice&&note}<div className="modal-actions"><button className="secondary" onClick={()=>setReview(null)}>Back to edit</button><button className="secondary" onClick={share} disabled={!confirmed}>Share</button><button className="primary" onClick={download} disabled={!confirmed}><Icon name="download" size={17}/> Download PDF</button></div></section></div>}
+
+ return <div className="app">
+  <header className="topbar">
+   {screen==='reports'
+    ?<div className="brand"><img src="./icon.svg" alt="" width="32" height="32"/>FieldVoice</div>
+    :<button className="icon-button" aria-label="Back to reports" onClick={()=>navigate('reports')} disabled={!navigable}><Icon name="back" size={24}/></button>}
+   {screen==='editor'&&<div className="topbar-title"><strong>{report.site.trim()||'New report'}</strong><small className={saveStatus.startsWith('Save failed')||saveStatus.startsWith('Local storage')?'error':''}>{saveStatus}</small></div>}
+   {!online&&<span className="offline">Offline</span>}
+   {screen==='reports'&&<button className="icon-button" aria-label="Settings" onClick={()=>navigate('settings')} disabled={!navigable}><Icon name="settings" size={24}/></button>}
+  </header>
+
+  <main>
+   {notice&&!review&&note}
+
+   {screen==='reports'&&<section className="screen home">
+    <h1>Reports</h1>
+    {history.length>0&&<label className="search"><Icon name="search"/><input type="search" placeholder="Search site or supervisor" aria-label="Search reports" value={search} onChange={e=>setSearch(e.target.value)}/></label>}
+    {!loaded?<p className="empty">Loading reports…</p>
+     :reports.length===0?<div className="empty"><h2>{history.length?'No matching reports':'No reports yet'}</h2><p>{history.length?'Try another site or supervisor.':'Dictate or type what was done, add photos, then share a PDF. Everything stays on this device.'}</p></div>
+     :<ul className="report-list">{reports.map(r=><li key={r.id}><button className="report-open" onClick={()=>open(r)} disabled={!navigable}>
+       <span className="report-site">{r.site||'Untitled report'}</span>
+       <span className="report-date">{dateLabel(r.date)}</span>
+       <span className="report-meta">{r.author||'No supervisor'}{r.photos.length>0&&` · ${r.photos.length} ${r.photos.length===1?'photo':'photos'}`}{unsaved.current.has(r.id)&&<span className="error"> · Not saved</span>}</span>
+      </button></li>)}</ul>}
+    <div className="bar"><button className="button primary" onClick={()=>fresh()} disabled={!loaded||!navigable}><Icon name="plus"/>New report</button></div>
+   </section>}
+
+   {screen==='editor'&&<section className="screen">
+    <nav className="steps" aria-label="Report steps">{steps.map((s,i)=><button key={s} onClick={()=>moveStep(i)} aria-current={step===i?'step':undefined} disabled={!navigable}>{s}</button>)}</nav>
+    <h1>{steps[step]}</h1>
+    <fieldset disabled={!loaded}>
+     {step===0&&<>
+      {required('site','Site name','North Plaza')}
+      {required('author','Supervisor','Alex Morgan')}
+      {required('date','Visit date','','date')}
+      {history.some(h=>h.id===report.id)&&<div className="report-actions">
+       {report.site.trim()&&<button className="button text" onClick={()=>fresh(true)} disabled={!navigable}>New report for this site</button>}
+       <button className="button text danger" onClick={()=>deleteReport(report)} disabled={!navigable}>Delete report</button>
+      </div>}
+     </>}
+     {step===1&&<>
+      {model!=='ready'&&voiceSetup}
+      {FIELDS.map(f=><div className={'field '+(active===f.key?'recording':'')} key={f.key}>
+       <label className="field-label" htmlFor={f.key}>{f.label}</label>
+       <textarea id={f.key} rows={3} value={report[f.key]} placeholder={f.hint} onChange={e=>change({[f.key]:e.target.value})} maxLength={20000} aria-invalid={!!problems[f.key]} aria-describedby={problems[f.key]?f.key+'-error':undefined}/>
+       {problems[f.key]&&<small className="error" id={f.key+'-error'}>{problems[f.key]}</small>}
+       {voiceAvailable&&<div className="voice-actions">
+        <button className="button voice" aria-label={'Dictate '+f.label} onClick={()=>start(f.key)} disabled={!navigable||model!=='ready'}><Icon name="mic" size={22}/>Dictate</button>
+        <button className="button quiet" aria-label={'Import voice note for '+f.label} onClick={()=>importVoice(f.key)} disabled={!navigable||model!=='ready'}><Icon name="upload"/>Audio file</button>
+       </div>}
+      </div>)}
+     </>}
+     {step===2&&<>
+      <p className="lead">Optional, up to 12. Location and other photo metadata is removed.</p>
+      <div className="photos">
+       {report.photos.map((p,i)=><div className="photocard" key={p.id}>
+        <img src={p.data} alt={p.caption||'Photo '+(i+1)}/>
+        <button className="icon-button remove" aria-label={'Remove photo '+(i+1)} onClick={()=>change({photos:ref.current.photos.filter(q=>q.id!==p.id)})}><Icon name="close"/></button>
+        <input aria-label={'Caption for photo '+(i+1)} placeholder="Add a caption" maxLength={2000} value={p.caption} onChange={e=>change({photos:ref.current.photos.map(q=>q.id===p.id?{...q,caption:e.target.value}:q)})}/>
+       </div>)}
+       {report.photos.length<12&&<label className={'photo-add '+(navigable?'':'disabled')}><Icon name="camera" size={28}/>{photoBusy?'Adding photos…':'Add photos'}<input className="visually-hidden" type="file" accept="image/*" multiple onChange={addPhotos} disabled={!navigable}/></label>}
+      </div>
+     </>}
+    </fieldset>
+    <div className="bar">
+     {phase!=='idle'?<div className="recorder">
+       <div role="status"><strong>{fieldLabel(active)}</strong><span className={phase==='recording'?'timer':''}>{phase==='recording'?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'):phase==='starting'?'Waiting for microphone…':progress||'Processing…'}</span></div>
+       <button className="button quiet" onClick={cancel}>Cancel</button>
+       {phase==='recording'&&<button className="button stop" onClick={stop}><Icon name="stop"/>Stop</button>}
+      </div>
+      :step<2?<button className="button primary" onClick={()=>moveStep(step+1)} disabled={!loaded||!navigable}>Continue to {step===0?'notes':'photos'}</button>
+      :<button className="button primary" onClick={openReview} disabled={!loaded||!navigable}>Review report</button>}
+    </div>
+   </section>}
+
+   {screen==='settings'&&<section className="screen settings">
+    <h1>Settings</h1>
+    <h2>Dictation</h2>
+    {voiceSetup}
+    <h2>Your data</h2>
+    <p>Reports and photos are stored only on this device. Clearing browser data deletes them, so back up regularly.</p>
+    <div className="settings-actions">
+     <button className="button quiet" onClick={backup} disabled={!loaded||!navigable}><Icon name="download"/>Back up reports</button>
+     <label className={'button quiet '+(navigable?'':'disabled')}><Icon name="upload"/>Restore backup<input type="file" accept=".json,application/json" onChange={restoreBackup} disabled={!navigable} className="visually-hidden"/></label>
+    </div>
+    <p className="hint">Restoring adds missing reports and never overwrites existing ones.</p>
+    <h2>Working offline</h2>
+    <p>{offlineShell?'The app is saved on this device and opens without a connection.':'The app is not saved for offline use yet. Keep it open while connected.'}</p>
+    <p><strong>iPhone:</strong> in Safari, tap Share, then Add to Home Screen. <strong>Android:</strong> use Install app or Add to Home screen in the browser menu. The installed app may need its own voice setup.</p>
+   </section>}
+  </main>
+
+  <input ref={voiceInput} hidden type="file" accept="audio/*,video/mp4,.wav,.m4a,.webm" onChange={addVoice}/>
+
+  {review&&<dialog className="review" aria-labelledby="review-title" ref={el=>{if(el&&!el.open)el.showModal()}} onCancel={e=>{if(e.target!==e.currentTarget)return;e.preventDefault();setReview(null)}}>
+   <div className="review-head"><h1 id="review-title">Review report</h1><button className="icon-button" aria-label="Close review" onClick={()=>setReview(null)}><Icon name="close" size={24}/></button></div>
+   <div className="review-body">
+    <h2>{review.site}</h2>
+    <p>{review.author}, {dateLabel(review.date)==='Today'?'today':dateLabel(review.date)} ({review.date})</p>
+    <dl>{FIELDS.map(f=><div key={f.key}><dt>{f.label}</dt><dd className={review[f.key].trim()?'':'missing'}>{review[f.key].trim()||'Not provided'}</dd></div>)}</dl>
+    {review.photos.length>0&&<div className="photos">{review.photos.map((p,i)=><figure key={p.id}><img src={p.data} alt={p.caption||'Photo '+(i+1)}/><figcaption className={p.caption?'':'missing'}>{p.caption||'No caption'}</figcaption></figure>)}</div>}
+   </div>
+   <div className="review-foot">
+    {notice&&note}
+    <label className="confirm"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/>I checked these details and photos.</label>
+    <div className="review-actions"><button className="button quiet" onClick={share} disabled={!confirmed}>Share</button><button className="button primary" onClick={download} disabled={!confirmed}><Icon name="download"/>Download PDF</button></div>
+   </div>
+  </dialog>}
  </div>
 }
 createRoot(document.getElementById('root')!).render(<App/>)

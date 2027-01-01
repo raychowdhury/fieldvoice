@@ -7,7 +7,7 @@ A small, local-first daily site report tool for commercial cleaning supervisors.
 - `npm run build`
 - `npm run preview -- --host 127.0.0.1` then open the printed local URL.
 - Vite dev mode works for editing UI but does **not** install the offline service worker. Use the built preview for offline tests. Microphone recording and Cache Storage need HTTPS or localhost.
-- Open the Reports dashboard or Settings and select **Set up voice**; about 35 MiB of pinned model assets are downloaded, verified and cached. Typed reports work without it. After reopening, select **Load voice pack**. If browser permissions or storage are unavailable, use typing and backup.
+- Open Settings, or the Job notes step of a report, and select **Set up voice**; about 35 MiB of pinned model assets are downloaded, verified and cached. Typed reports work without it. After reopening, a downloaded pack loads by itself when you open a report. If browser permissions or storage are unavailable, use typing and backup.
 - Use sample job data, not real customer data, until testing and privacy review are complete. On iPhone, initialize the voice pack and test offline after adding to the Home Screen (browser and installed contexts can have separate storage).
 
 ## What is built
@@ -20,7 +20,7 @@ GitHub Actions (`.github/workflows/ci.yml`) runs the build, unit tests and brows
 Build and start the production preview on loopback, then `npm run test:e2e` with `FIELDVOICE_URL` and optionally `CHROMIUM_PATH` pointing to installed Chromium (default: Playwright's own, from `npx playwright install chromium`). Browser tests use a synthetic audio report fixture, a synthetic photo, local draft reload, actual TinyASR inference, simulated offline reload and inference, reviewed PDF download (requires pdftotext), local backup and duplicate-restore check. No production data, no external network requests expected. On-device microphone testing on real iPhone/Android is still required; test noisy speech, accents, critical-field correction and cold offline relaunch. This is **not** a production release or validated pilot.
 
 ## Minimal architecture
-- React/TypeScript + Vite, Reports dashboard, three-step report editor, Settings screen, review modal.
+- React/TypeScript + Vite, Reports list, three-step report editor, Settings screen, review modal.
 - `src/report.ts`: model, validation, safe append, backup schema.
 - `src/storage.ts`: IndexedDB and image re-encoding.
 - `src/audio.ts` and `src/asr.worker.ts`: capture normalization (16 kHz mono) and TinyASR WASM.
