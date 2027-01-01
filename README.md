@@ -14,6 +14,8 @@ A small, local-first daily site report tool for commercial cleaning supervisors.
 Visit site/supervisor/date; four field-directed voice or typing sections; post-recording recognition, audio file import, local report history and search, repeat-site blank report, automatic local draft saves, one-tab-at-a-time editing per report, up to 12 resized photos with captions, required-field validation, review confirmation, locally generated PDF (download/share), JSON backup and non-overwriting restore. Recordings limited to 90 seconds. Reports/photos live in IndexedDB; caches hold app and model assets. Clearing site data/OS browser eviction can remove them; export backups. Browser text capture is not live streaming.
 
 ## Testing
+GitHub Actions (`.github/workflows/ci.yml`) runs the build, unit tests and browser tests on every push to `main` and every pull request.
+
 `npm test` runs unit tests.
 Build and start the production preview on loopback, then `npm run test:e2e` with `FIELDVOICE_URL` and optionally `CHROMIUM_PATH` pointing to installed Chromium (default: Playwright's own, from `npx playwright install chromium`). Browser tests use a synthetic audio report fixture, a synthetic photo, local draft reload, actual TinyASR inference, simulated offline reload and inference, reviewed PDF download (requires pdftotext), local backup and duplicate-restore check. No production data, no external network requests expected. On-device microphone testing on real iPhone/Android is still required; test noisy speech, accents, critical-field correction and cold offline relaunch. This is **not** a production release or validated pilot.
 
