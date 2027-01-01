@@ -1,6 +1,9 @@
 # FieldVoice — MVP v0.1
 A small, local-first daily site report tool for commercial cleaning supervisors. No server, login, billing, CRM, analytics, or automatic sending. Uses real TinyASR v10 English recognition in a dedicated browser worker; not browser/cloud speech recognition. A model may mishear tense, names, numbers, or negation, so all transcriptions are editable and PDF export requires explicit review. Raw audio is used in memory only, never persisted or uploaded.
 
+## Hosted version
+https://raychowdhury.github.io/fieldvoice/ is published from `main` by `.github/workflows/pages.yml`. Reports stay in the browser that created them; nothing is uploaded.
+
 ## Run locally
 - Node.js 22.12+ (tested Node 24), npm.
 - `npm ci`
